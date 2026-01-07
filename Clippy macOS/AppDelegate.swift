@@ -3,10 +3,12 @@
 //  Clippy macOS
 //
 //  Created by Devran on 03.09.19.
+//  Updated by JordanE on 01.07.26.
 //  Copyright © 2019 Devran. All rights reserved.
 //
 
 import Cocoa
+
 
 class AppDelegate: NSObject, NSApplicationDelegate {
     let applicationName = "Clippy"
@@ -15,9 +17,18 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var agentsMenuItem: NSMenuItem?
     static var agentController: AgentController?
     var lastUsedAgent: String?
-    
+
+    // Track transparency state
+    var isTransparencyEnabled: Bool = true {
+        didSet {
+            UserDefaults.standard.set(isTransparencyEnabled, forKey: "transparencyEnabled")
+            NotificationCenter.default.post(name: .transparencyDidChange, object: nil)
+        }
+    }
+
     func applicationDidFinishLaunching(_ aNotification: Notification) {
-        
+        isTransparencyEnabled = UserDefaults.standard.object(forKey: "transparencyEnabled") as? Bool ?? true
+
         window = AgentWindow(contentRect: CGRect.zero, styleMask: [], backing: .buffered, defer: true)
         window?.title = applicationName
         window?.contentViewController = AgentViewController()
@@ -25,32 +36,32 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             window?.makeKeyAndOrderFront(self)
         }
         window?.center()
-        
+
         setupStatusBar()
     }
-    
+
     func applicationWillTerminate(_ aNotification: Notification) {
         // Insert code here to tear down your application
     }
-    
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         return true
     }
-    
+
     func setupStatusBar() {
         let statusBar = NSStatusBar.system
         statusItem = statusBar.statusItem(withLength: NSStatusItem.squareLength)
         if let button = statusItem?.button {
             button.title = "📎"
         }
-        
+
         setupStatusBarMenu()
     }
-    
+
     func createAgentsMenu() -> NSMenu {
         let agentsMenu = NSMenu(title: "Agents")
         let agentNames = Agent.agentNames()
-        
+
         if agentNames.isEmpty {
             agentsMenu.addItem(withTitle: "No Agents found.",
                                action: nil,
@@ -71,15 +82,22 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                            keyEquivalent: "")
         return agentsMenu
     }
-    
+
     func setupStatusBarMenu() {
         // Status bar menu
         let statusBarMenu = NSMenu(title: "Clippy")
+        statusBarMenu.delegate = self
         agentsMenuItem = NSMenuItem(title: "Agents", action: nil, keyEquivalent: "")
-        
+
         statusBarMenu.addItem(withTitle: "Show", action: #selector(showAction(sender:)), keyEquivalent: "")
         statusBarMenu.addItem(withTitle: "Hide", action: #selector(hideAction(sender:)), keyEquivalent: "")
         statusBarMenu.addItem(withTitle: "Mute", action: #selector(toggleMuteAction(sender:)), keyEquivalent: "")
+
+        // Add transparency toggle menu item
+        let transparencyItem = NSMenuItem(title: "Transparency When Inactive", action: #selector(toggleTransparencyAction(sender:)), keyEquivalent: "")
+        transparencyItem.state = isTransparencyEnabled ? .on : .off
+        statusBarMenu.addItem(transparencyItem)
+
         statusBarMenu.addItem(NSMenuItem.separator())
         guard let menuItem = agentsMenuItem else  { return }
         statusBarMenu.addItem(menuItem)
@@ -88,33 +106,33 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                            keyEquivalent: "")
         statusBarMenu.addItem(NSMenuItem.separator())
         statusBarMenu.addItem(withTitle: "Quit \(applicationName)", action: #selector(quitAction(sender:)), keyEquivalent: "")
-        
+
         // Agents menu
         statusBarMenu.setSubmenu(createAgentsMenu(), for: menuItem)
-        
+
         statusItem?.menu = statusBarMenu
     }
-    
+
     @objc func quitAction(sender: AnyObject) {
         NSApplication.shared.terminate(self)
     }
-    
+
     @objc func reloadAction(sender: AnyObject) {
         agentsMenuItem?.submenu = createAgentsMenu()
     }
-    
+
     @objc func openFolderAction(sender: AnyObject) {
         NSWorkspace.shared.open(Agent.agentsURL())
     }
-    
+
     @objc func hideAction(sender: AnyObject) {
         AppDelegate.agentController?.hide()
     }
-    
+
     @objc func showAction(sender: AnyObject) {
         window?.makeKeyAndOrderFront(self)
     }
-    
+
     @objc func toggleMuteAction(sender: AnyObject) {
         guard let menuItem = sender as? NSMenuItem else { return }
         guard let isMuted = AppDelegate.agentController?.isMuted else { return }
@@ -122,11 +140,21 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         AppDelegate.agentController?.isMuted = newValue
         menuItem.state = newValue ? .on : .off
     }
-    
+
+    @objc func toggleTransparencyAction(sender: AnyObject) {
+        guard let menuItem = sender as? NSMenuItem else { return }
+        isTransparencyEnabled = !isTransparencyEnabled
+        menuItem.state = isTransparencyEnabled ? .on : .off
+
+        if let agentWindow = window, !agentWindow.isKeyWindow {
+            agentWindow.alphaValue = isTransparencyEnabled ? 0.5 : 1.0
+        }
+    }
+
     @objc func selectAgent(sender: AnyObject) {
         guard let menuItem = sender as? NSMenuItem else { return }
         let name = menuItem.title.lowercased()
-        
+
         if let isVisible = window?.isVisible, isVisible == true {
             try? AppDelegate.agentController?.load(name: name)
             if let animation = AppDelegate.agentController?.agent?.findAnimation("Show") {
@@ -136,7 +164,27 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             lastUsedAgent = name
             window?.makeKeyAndOrderFront(self)
         }
-        
+
         agentsMenuItem?.submenu = createAgentsMenu()
     }
+}
+
+extension AppDelegate: NSMenuDelegate {
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        // Update menu item states when menu is about to open
+        for item in menu.items {
+            if item.title == "Mute" {
+                if let isMuted = AppDelegate.agentController?.isMuted {
+                    item.state = isMuted ? .on : .off
+                }
+            } else if item.title == "Transparency When Inactive" {
+                item.state = isTransparencyEnabled ? .on : .off
+            }
+        }
+    }
+}
+
+extension Notification.Name {
+    static let transparencyDidChange = Notification.Name("transparencyDidChange")
+    static let muteDidChange = Notification.Name("muteDidChange")
 }

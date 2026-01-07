@@ -3,10 +3,12 @@
 //  Clippy
 //
 //  Created by Devran on 08.09.19.
+//  Updated by JordanE on 01.07.26.
 //  Copyright © 2019 Devran. All rights reserved.
 //
 
 import Foundation
+import CoreGraphics
 
 extension CGImage {
     static func mergeImages(_ images: [CGImage]) -> CGImage? {
