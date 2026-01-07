@@ -7,7 +7,9 @@
 //  Copyright © 2019 Devran. All rights reserved.
 //
 
+
 import Cocoa
+
 
 
 class AgentWindow: NSWindow {
@@ -26,11 +28,12 @@ class AgentWindow: NSWindow {
             backgroundColor = .clear
         }
 
-        /// Fixes glitches
+
         hasShadow = false
         isOpaque = true
         delegate = self
     }
+
 
     override var canBecomeKey: Bool {
         return true
@@ -38,15 +41,16 @@ class AgentWindow: NSWindow {
 }
 
 
+
 extension AgentWindow: NSWindowDelegate {
     func windowDidResignKey(_ notification: Notification) {
-        // Check if transparency is enabled in AppDelegate
         if let appDelegate = NSApplication.shared.delegate as? AppDelegate {
             if appDelegate.isTransparencyEnabled {
                 alphaValue = 0.5
             }
         }
     }
+
 
     func windowDidBecomeKey(_ notification: Notification) {
         alphaValue = 1.0
