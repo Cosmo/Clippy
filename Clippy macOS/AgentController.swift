@@ -3,12 +3,15 @@
 //  Clippy macOS
 //
 //  Created by Devran on 07.09.19.
+//  Updated by JordanE on 01.07.26.
 //  Copyright © 2019 Devran. All rights reserved.
 //
+
 
 import Cocoa
 import AVKit
 import SpriteKit
+
 
 class AgentController {
     var isMuted = false
@@ -21,6 +24,17 @@ class AgentController {
     
     var delegate: AgentControllerDelegate?
     var isHidden = true
+    
+    var randomAnimationsEnabled = false {
+        didSet {
+            if randomAnimationsEnabled {
+                scheduleNextRandomAnimation()
+            } else {
+                cancelRandomAnimations()
+            }
+        }
+    }
+    private var randomAnimationTimer: Timer?
     
     init() {
     }
@@ -37,6 +51,10 @@ class AgentController {
         self.agent = agent
         showInitialFrame()
         delegate?.didLoadAgent(agent: agent)
+        
+        if randomAnimationsEnabled {
+            scheduleNextRandomAnimation()
+        }
     }
     
     func audioActionForFrame(frame: AgentFrame) -> SKAction? {
@@ -95,5 +113,39 @@ class AgentController {
     
     func show() {
         delegate?.handleShow()
+    }
+    
+    private func scheduleNextRandomAnimation() {
+        cancelRandomAnimations()
+        
+        let randomInterval = TimeInterval.random(in: 30...300)
+        
+        randomAnimationTimer = Timer.scheduledTimer(withTimeInterval: randomInterval, repeats: false) { [weak self] _ in
+            self?.performRandomAnimation()
+        }
+    }
+    
+    private func performRandomAnimation() {
+        guard randomAnimationsEnabled, !isHidden else {
+            if randomAnimationsEnabled {
+                scheduleNextRandomAnimation()
+            }
+            return
+        }
+        
+        animate()
+        
+        if randomAnimationsEnabled {
+            scheduleNextRandomAnimation()
+        }
+    }
+    
+    private func cancelRandomAnimations() {
+        randomAnimationTimer?.invalidate()
+        randomAnimationTimer = nil
+    }
+    
+    deinit {
+        cancelRandomAnimations()
     }
 }
